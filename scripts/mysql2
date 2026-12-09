@@ -7,6 +7,14 @@
 # customized version in /usr/local/bin.
 PATH=/usr/local/bin:/usr/bin:/bin
 
+if command -v mariadb >/dev/null 2>&1; then
+    mysql_bin=mariadb
+    mysqladmin_bin=mariadb-admin
+else
+    mysql_bin=mysql
+    mysqladmin_bin=mysqladmin
+fi
+
 bin=${1:-is-alive}; shift
 
 get_cnf() {
@@ -24,10 +32,10 @@ get_cnf() {
 
 if test "$bin" = cli; then
     get_cnf "${1:-default}"; shift
-    exec mysql --defaults-file="$cnf" "$@"
+    exec "$mysql_bin" --defaults-file="$cnf" "$@"
 elif test "$bin" = "is-alive"; then
     get_cnf "${1:-default}"; shift
-    ret=$(timeout 2s mysqladmin --defaults-file="$cnf" ping 2>/dev/null)
+    ret=$(timeout 2s "$mysqladmin_bin" --defaults-file="$cnf" ping 2>/dev/null)
     test "$ret" = "mysqld is alive" && echo 1 || echo 0
     exit 0
 elif test "$bin" = discover_instances; then

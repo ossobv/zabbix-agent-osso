@@ -3,6 +3,14 @@
 # NOTE: The zabbix user requires SELECT privileges on all databases/fields in
 # order for this to work.
 
+PATH=/usr/local/bin:/usr/bin:/bin
+
+if command -v mariadb >/dev/null 2>&1; then
+    mysql_bin=mariadb
+else
+    mysql_bin=mysql
+fi
+
 if test -s "/etc/zabbix/config/mysql2.$1.cnf"; then
     cnf="/etc/zabbix/config/mysql2.$1.cnf"
 elif test -s "/etc/zabbix/config/mysql.$1.cnf"; then
@@ -48,8 +56,13 @@ query="SELECT CONCAT(table_schema, '.', table_name) AS tbl
        WHERE table_type = 'BASE TABLE'
        $exclude_dbs_where;"
 
-for table in $(mysql --defaults-file="$cnf" -NB -e "$query" | \
-        sed -e 's/[^A-Za-z0-9_.-]//g'); do
+tables=$("$mysql_bin" --defaults-file="$cnf" -NB -e "$query" 2>&1)
+if test $? -ne 0; then
+    echo "ZBX_ERROR: $tables"
+    exit 1
+fi
+
+for table in $(printf '%s\n' "$tables" | sed -e 's/[^A-Za-z0-9_.-]//g'); do
     # We'll need to split this up because we want to use `` in queries.
     # If we don't, we might run into weird errors because people / scripts use odd naming
     # like e.g. database.mytable-with-dashes
@@ -57,7 +70,7 @@ for table in $(mysql --defaults-file="$cnf" -NB -e "$query" | \
     tbl="${table#*.}"
 
     # Only store errors in the error_msg variable.
-    error_msg=$(mysql --defaults-file="$cnf" -NB -e \
+    error_msg=$("$mysql_bin" --defaults-file="$cnf" -NB -e \
         "SELECT * FROM \`$db\`.\`$tbl\` LIMIT 1;" 2>&1 >/dev/null)
     if test $? -ne 0; then
         echo "$db.$tbl: $error_msg"
