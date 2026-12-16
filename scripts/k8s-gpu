@@ -51,13 +51,13 @@ if [ "${1:-}" = "discover" ]; then
     done | jq -sc
     exit 0
 
-elif [ "${1:-}" = "values" ]; then
+elif [ "${1:-}" = "get" ]; then
     get_node_data "$2" "$3"
     exit 0
 
 else
     echo "possible actions:
     discover
-    values CONTEXT NODE" >&2
+    get CONTEXT NODE" >&2
     exit 1
 fi
